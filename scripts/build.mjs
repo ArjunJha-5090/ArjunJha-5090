@@ -2,6 +2,7 @@
 // and assets/stats.svg (repo stats + language bar) from live GitHub data.
 // Runs with plain Node 20+, no dependencies. Falls back to built-in data offline.
 import { writeFileSync, mkdirSync } from "node:fs";
+import { walker, antTrail, firefly, pathWalker, BUG_CSS, PATH_CSS } from "./bugs.mjs";
 
 const USER = process.env.GH_USER || "ArjunJha-5090";
 const NAME = "ARJUN JHA";
@@ -272,9 +273,17 @@ function hero({ commits }) {
   out.push(`<g class="note" fill="#ffd34d">${r(908, 248, 4, 12, "#ffd34d")}${r(902, 256, 8, 6, "#ffd34d")}${r(912, 248, 6, 4, "#ffd34d")}</g>`);
   out.push(`<g class="note n2" fill="#5df2c4">${r(884, 244, 4, 10, "#5df2c4")}${r(878, 252, 8, 5, "#5df2c4")}</g>`);
 
-  const css = `
+  // --- bugs: ant trail on the parapet, ladybug on the wall, beetle on the table, fireflies at night
+  out.push(antTrail([-60, 341], [1000, 341], 34, 6, 0, 2, "#1a0a08"));
+  out.push(walker("ladybug", [1000, 318], [-40, 318], 46, 6));
+  out.push(walker("beetle", [300, 285], [640, 285], 26, 12, 2));
+  out.push(`<g class="nightOnly0">${[[180, 200], [300, 150], [560, 120], [760, 180], [860, 230], [120, 230], [450, 90]].map(([x, y], i) => firefly(x, y, i * 0.9)).join("")}</g>`);
+
+  const css = BUG_CSS + `
   .night{opacity:0;animation:ng 36s ease-in-out infinite}
   @keyframes ng{0%,28%{opacity:0}46%,80%{opacity:var(--n,.78)}96%,100%{opacity:0}}
+  .nightOnly0{animation:n0 36s ease-in-out infinite}
+  @keyframes n0{0%,32%{opacity:0}48%,80%{opacity:1}94%,100%{opacity:0}}
   .nightOnly{animation:no 36s ease-in-out infinite}
   @keyframes no{0%,28%{opacity:.25}46%,80%{opacity:1}96%,100%{opacity:.25}}
   .sunset{animation:ss 36s ease-in-out infinite}
@@ -361,8 +370,9 @@ function stats({ repos, stars, langs, lastPush, commits }) {
     s += `${r(lx, 140, 10, 10, LANG_COLORS[k] || "#8d93a8")}<text x="${lx + 16}" y="149" font-size="11" fill="#d9c9ec">${esc(label)}</text>`;
     lx += 26 + label.length * 7.2;
   });
+  s += antTrail([-40, 97], [W + 20, 97], 28, 4, 1, 2, "#e6d4f5");
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="'Courier New',Courier,monospace" shape-rendering="crispEdges" role="img" aria-label="GitHub stats: ${repos} public repos, ${stars} stars, main language ${top[0]?.[0] || ""}">
-<style>.grow{transform-box:fill-box;transform-origin:left;animation:g 1.2s steps(12) both}@keyframes g{from{transform:scaleX(0)}}@media (prefers-reduced-motion:reduce){.grow{animation:none}}</style>
+<style>${BUG_CSS}.grow{transform-box:fill-box;transform-origin:left;animation:g 1.2s steps(12) both}@keyframes g{from{transform:scaleX(0)}}@media (prefers-reduced-motion:reduce){.grow{animation:none}}</style>
 <rect width="${W}" height="${H}" rx="14" fill="#140b22"/>${s}
 </svg>`;
 }
@@ -421,7 +431,10 @@ function city({ weeks }) {
   }
   train += r(200, ground + 8, 10, 10, "#ff7ab0") + `<rect class="beacon" x="208" y="${ground + 10}" width="3" height="3" fill="#fff6d8"/>`;
   o.push(`<g class="train">${train}</g>`);
-  const css = `.tw{animation:tw 3s steps(2) infinite}@keyframes tw{50%{opacity:.15}}
+  o.push(antTrail([-40, ground - 13], [W + 20, ground - 13], 40, 5, 3, 2, "#cdb8e6"));
+  o.push(walker("ladybug", [W + 20, ground + 26], [-40, ground + 26], 30, 0));
+  o.push([[120, 170], [400, 150], [620, 170], [880, 140]].map(([x, y], i) => firefly(x, y, i * 1.3)).join(""));
+  const css = BUG_CSS + `.tw{animation:tw 3s steps(2) infinite}@keyframes tw{50%{opacity:.15}}
 .bl{animation:bl 7s steps(1) infinite}@keyframes bl{60%{opacity:1}61%,100%{opacity:.1}}
 .beacon{animation:be 1.4s steps(1) infinite}@keyframes be{50%{opacity:.15}}
 .rise{transform-box:fill-box;transform-origin:bottom;animation:ri .8s steps(8) both}@keyframes ri{from{transform:scaleY(0)}}
@@ -458,9 +471,11 @@ function whoami() {
     t += 0.35; y += 26;
   });
   o.push(`<text class="show" style="animation-delay:${t.toFixed(2)}s" x="24" y="${y}" font-size="14" fill="#e6d4f5"><tspan fill="#ff7ab0">➜</tspan> <tspan fill="#5df2c4">~</tspan> <tspan class="cur">█</tspan></text>`);
+  o.push(walker("beetle", [W + 20, H - 22], [-40, H - 22], 22, 4));
+  o.push(antTrail([-40, 12], [W + 20, 12], 30, 3, 8, 1.5, "#2a1838"));
   let scan = ""; for (let yy = 30; yy < H; yy += 3) scan += r(0, yy, W, 1, "#000");
   o.push(`<g opacity=".12">${scan}</g>`);
-  const css = `.show{opacity:0;animation:sh .01s linear both}@keyframes sh{to{opacity:1}}
+  const css = BUG_CSS + `.show{opacity:0;animation:sh .01s linear both}@keyframes sh{to{opacity:1}}
 .type{animation-name:ty;animation-fill-mode:both}@keyframes ty{to{transform:translateX(var(--w))}}
 .cur{animation:cu 1s steps(1) infinite}@keyframes cu{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){.show{opacity:1;animation:none}.type{display:none}}`;
@@ -469,19 +484,26 @@ function whoami() {
 <rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="12" fill="none" stroke="#3a1f5e" stroke-width="2"/></svg>`;
 }
 
-function divider() {
-  const W = 960, H = 36;
-  let s = `<path d="M0 6 Q 240 34 480 10 T 960 6" stroke="#3a1f5e" stroke-width="2" fill="none"/>`;
+function divider(variant = 0) {
+  const W = 960, H = 52, Y = 16; // wire shifted down so bugs walking on top have room
+  const d = `M0 ${6 + Y} Q 240 ${34 + Y} 480 ${10 + Y} T 960 ${6 + Y}`;
+  let s = `<path d="${d}" stroke="#3a1f5e" stroke-width="2" fill="none"/>`;
   const lc = ["#ff5d8f", "#ffd34d", "#5df2c4", "#7aa8ff"];
   for (let i = 1; i < 32; i++) {
     const t = i / 32, half = t < 0.5 ? t * 2 : (t - 0.5) * 2;
     const [p0, p1, p2] = t < 0.5 ? [[0, 6], [240, 34], [480, 10]] : [[480, 10], [720, -14], [960, 6]];
     const q = (a, b, c) => (1 - half) ** 2 * a + 2 * (1 - half) * half * b + half ** 2 * c;
-    const x = Math.round(q(p0[0], p1[0], p2[0])), y = Math.round(q(p0[1], p1[1], p2[1]));
+    const x = Math.round(q(p0[0], p1[0], p2[0])), y = Math.round(q(p0[1], p1[1], p2[1])) + Y;
     s += `<rect class="bulb" style="animation-delay:${((i % 4) * 0.35).toFixed(2)}s" x="${x - 3}" y="${y + 2}" width="6" height="8" fill="${lc[i % 4]}"/>`;
   }
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" shape-rendering="crispEdges" role="img" aria-label="string of fairy lights">
-<style>.bulb{animation:bu 1.4s steps(1) infinite}@keyframes bu{50%{opacity:.3}}@media (prefers-reduced-motion:reduce){.bulb{animation:none}}</style>${s}</svg>`;
+  const walkers = [
+    () => [0, 1, 2, 3, 4].map((i) => pathWalker("ant", d, 30, -i * 0.9 - 4, 1.5, false, "#e6d4f5")).join(""),
+    () => pathWalker("ladybug", d, 38, -10, 1.6, true) + [0, 1, 2].map((i) => pathWalker("ant", d, 26, -i * 0.8 - 14, 1.5, false, "#ffb3c7")).join(""),
+    () => pathWalker("beetle", d, 34, -20, 1.6) + [[200, 14], [520, 8], [800, 12]].map(([x, y], i) => firefly(x, y + 6, i)).join(""),
+  ];
+  s += walkers[variant % walkers.length]();
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" shape-rendering="crispEdges" role="img" aria-label="string of fairy lights with little bugs walking along it">
+<style>${BUG_CSS}${PATH_CSS}.bulb{animation:bu 1.4s steps(1) infinite}@keyframes bu{50%{opacity:.3}}@media (prefers-reduced-motion:reduce){.bulb{animation:none}}</style>${s}</svg>`;
 }
 
 const data = await loadData();
@@ -490,5 +512,5 @@ writeFileSync(new URL("../assets/hero.svg", import.meta.url), hero(data));
 writeFileSync(new URL("../assets/stats.svg", import.meta.url), stats(data));
 writeFileSync(new URL("../assets/city.svg", import.meta.url), city(data));
 writeFileSync(new URL("../assets/whoami.svg", import.meta.url), whoami());
-writeFileSync(new URL("../assets/divider.svg", import.meta.url), divider());
+[0, 1, 2].forEach((v) => writeFileSync(new URL(`../assets/divider${v ? "-" + (v + 1) : ""}.svg`, import.meta.url), divider(v)));
 console.log(`hero.svg + stats.svg built (${data.commits.length} commits, ${data.repos} repos)`);

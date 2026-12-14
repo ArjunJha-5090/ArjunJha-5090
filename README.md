@@ -18,7 +18,7 @@
 
 <img src="assets/whoami.svg" alt="Terminal: Arjun Jha, full-stack developer in Patna. Stack: TypeScript, Next.js, React, Postgres, Node, Python. Shipped: gns, nutjee, sodality, stealthscrub, afraa, exospend. Open to freelance, internships and hackathon teams." width="100%"/>
 
-<img src="assets/divider.svg" alt="" width="100%"/>
+<img src="assets/divider-2.svg" alt="" width="100%"/>
 
 ## `>` featured work
 
@@ -55,7 +55,7 @@
 
 </details>
 
-<img src="assets/divider.svg" alt="" width="100%"/>
+<img src="assets/divider-3.svg" alt="" width="100%"/>
 
 ## `>` toolbox
 
@@ -80,7 +80,7 @@
 <img src="https://img.shields.io/badge/Claude_API-D97757?style=flat-square&logo=anthropic&logoColor=white"/>
 </p>
 
-<img src="assets/divider.svg" alt="" width="100%"/>
+<img src="assets/divider-2.svg" alt="" width="100%"/>
 
 ## `>` my year in code
 
