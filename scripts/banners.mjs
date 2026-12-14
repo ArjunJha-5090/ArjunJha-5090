@@ -1,6 +1,7 @@
 // Pixel-art project banners in the same dusk style as hero.svg.
 // node scripts/banners.mjs  ->  assets/projects/<slug>.svg (wide banner) and <slug>-card.svg (profile card)
 import { writeFileSync, mkdirSync } from "node:fs";
+import { snowfall, snowCap, WINTER_CSS } from "./winter.mjs";
 
 export const PROJECTS = [
   {
@@ -131,13 +132,13 @@ function banner(p, { W, H, card }) {
   const base = H - 18;
   while (x < W) {
     const w = 24 + Math.floor(rnd() * 6) * 8, h = card ? 10 + Math.floor(rnd() * 3) * 6 : 14 + Math.floor(rnd() * 4) * 6;
-    o.push(r(x, base - h, w, h + 20, "#24123a"));
+    o.push(r(x, base - h, w, h + 20, "#24123a") + snowCap(x, base - h, w, 3, Math.floor(rnd() * 1e6) + 1));
     for (let wy = base - h + 6; wy < base - 4; wy += 10)
       for (let wx = x + 5; wx < x + w - 5; wx += 9)
         if (rnd() > 0.75) o.push(`<rect class="${rnd() > 0.6 ? "bl" : ""}" style="animation-delay:${(rnd() * 6).toFixed(1)}s" x="${wx}" y="${wy}" width="3" height="5" fill="#ffd98a"/>`);
     x += w;
   }
-  o.push(r(0, base, W, 18, "#6b3326") + r(0, base, W, 4, "#c76a4b"));
+  o.push(r(0, base, W, 18, "#6b3326") + r(0, base, W, 4, "#c76a4b") + snowCap(0, base + 2, W, 4, 77));
 
   // icon
   const px = card ? 7 : 10, ix = card ? 24 : 64, iy = card ? 30 : (H - 12 * px) / 2 - 10;
@@ -170,14 +171,14 @@ function banner(p, { W, H, card }) {
     cx += w + 8;
   }
 
-  const css = `.tw{animation:tw 3s steps(2) infinite}@keyframes tw{50%{opacity:.15}}
+  const css = WINTER_CSS + `.tw{animation:tw 3s steps(2) infinite}@keyframes tw{50%{opacity:.15}}
 .bl{animation:bl 7s steps(1) infinite}@keyframes bl{60%{opacity:1}61%,100%{opacity:.1}}
 .bob{animation:bo 3s steps(3) infinite}@keyframes bo{50%{transform:translateY(-4px)}}
 .cur{animation:cu 1s steps(1) infinite}@keyframes cu{50%{opacity:0}}
 @media (prefers-reduced-motion:reduce){*{animation:none!important}}`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="'Courier New',Courier,monospace" shape-rendering="crispEdges" role="img" aria-label="${esc(p.title)}: ${esc(p.tagline)}">
 <style>${css}</style><clipPath id="c"><rect width="${W}" height="${H}" rx="12"/></clipPath>
-<g clip-path="url(#c)">${o.join("")}</g></svg>`;
+<g clip-path="url(#c)">${o.join("")}${snowfall(W, H, card ? 45 : 80, 5, false)}</g></svg>`;
 }
 
 const dir = new URL("../assets/projects/", import.meta.url);

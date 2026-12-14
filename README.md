@@ -1,8 +1,8 @@
 <div align="center">
 
-<img src="assets/hero.svg" alt="Pixel-art rooftop at dusk: a neon ARJUN JHA sign, a laptop scrolling my latest commits, chai, a kite and the city skyline" width="100%"/>
+<img src="assets/hero.svg" alt="Snowy pixel-art rooftop at dusk: a neon ARJUN JHA sign in a Santa hat, a laptop scrolling my latest commits, a Christmas tree, a snowman, and Santa's sleigh crossing the sky" width="100%"/>
 
-<sub><i>Rooftop, chai, kite. Stay a while and the sun sets, the city lights up and shooting stars fall. The laptop scrolls my real latest commits.</i></sub>
+<sub><i>Winter on the rooftop: snow, chai and Santa flying over Patna. Stay a while and the sun sets, the city lights up and shooting stars fall. The laptop scrolls my real latest commits.</i></sub>
 
 <br/><br/>
 
