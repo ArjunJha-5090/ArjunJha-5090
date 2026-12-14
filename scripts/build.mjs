@@ -372,7 +372,7 @@ function city({ weeks }) {
   const list = weeks?.list?.length ? weeks.list.slice(-53) : null;
   const o = [];
   const bands = ["#0c0820", "#120c2c", "#1a1038", "#221446", "#2c1852", "#3a1f5e"];
-  bands.forEach((c, i) => o.push(r(0, i * 34, W, 34, c)));
+  o.push(r(0, 0, W, H, "#140b22")); bands.forEach((c, i) => o.push(r(0, i * 40, W, 40, c)));
   let sd = 11; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
   for (let i = 0; i < 60; i++) o.push(`<rect class="tw" style="animation-delay:${(rnd() * 4).toFixed(1)}s" x="${Math.floor(rnd() * 240) * 4}" y="${Math.floor(rnd() * 22) * 4}" width="2" height="2" fill="#fff6d8"/>`);
   const ground = 230;
