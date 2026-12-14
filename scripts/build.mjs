@@ -30,6 +30,37 @@ async function gh(path) {
   return res.json();
 }
 
+// Weekly contribution counts for the last year: GraphQL calendar first, commit history as a fallback.
+async function loadWeeks(repos) {
+  if (TOKEN) {
+    try {
+      const res = await fetch("https://api.github.com/graphql", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json", "User-Agent": "profile-readme-builder" },
+        body: JSON.stringify({ query: `{user(login:"${USER}"){contributionsCollection{contributionCalendar{totalContributions weeks{firstDay contributionDays{contributionCount}}}}}}` }),
+      });
+      const j = await res.json();
+      const cal = j.data.user.contributionsCollection.contributionCalendar;
+      return { kind: "contributions", list: cal.weeks.map((w) => ({ start: w.firstDay, n: w.contributionDays.reduce((a, d) => a + d.contributionCount, 0) })) };
+    } catch (e) { console.warn("GraphQL calendar unavailable:", e.message); }
+  }
+  const now = Date.now(), WEEK = 7 * 864e5, list = [];
+  for (let i = 52; i >= 0; i--) list.push({ start: new Date(now - i * WEEK).toISOString().slice(0, 10), n: 0 });
+  const since = new Date(now - 53 * WEEK).toISOString();
+  for (const r of repos.slice(0, 20)) {
+    for (let page = 1; page <= 3; page++) {
+      let cs = [];
+      try { cs = await gh(`/repos/${USER}/${r.name}/commits?per_page=100&page=${page}&since=${since}`); } catch { break; }
+      for (const c of cs) {
+        const i = 52 - Math.floor((now - Date.parse(c.commit.author.date)) / WEEK);
+        if (i >= 0 && i <= 52) list[i].n++;
+      }
+      if (cs.length < 100) break;
+    }
+  }
+  return { kind: "commits", list };
+}
+
 async function loadData() {
   try {
     const repos = (await gh(`/users/${USER}/repos?per_page=100&sort=pushed&type=owner`))
@@ -51,7 +82,9 @@ async function loadData() {
           langs[k] = (langs[k] || 0) + v;
       } catch {}
     }
+    const weeks = await loadWeeks(repos);
     return {
+      weeks,
       commits: commits.length ? commits.slice(0, 8).map((c) => c.s) : FALLBACK_COMMITS,
       repos: repos.length,
       stars: repos.reduce((a, r) => a + r.stargazers_count, 0),
@@ -61,7 +94,7 @@ async function loadData() {
   } catch (e) {
     console.warn("GitHub API unavailable, using fallback data:", e.message);
     return {
-      commits: FALLBACK_COMMITS, repos: 1, stars: 0,
+      weeks: null, commits: FALLBACK_COMMITS, repos: 1, stars: 0,
       langs: { TypeScript: 528437, CSS: 72226, JavaScript: 5790 }, lastPush: "",
     };
   }
@@ -90,18 +123,18 @@ function hero({ commits }) {
     const d = (rnd() * 4).toFixed(1);
     stars += `<rect class="tw" style="animation-delay:${d}s" x="${x}" y="${y}" width="${rnd() > 0.85 ? 4 : 2}" height="${rnd() > 0.85 ? 4 : 2}" fill="#fff6d8"/>`;
   }
-  out.push(stars);
 
   // moon (crescent) top-left
-  out.push(`<circle cx="110" cy="52" r="16" fill="#fff1c4"/><circle cx="118" cy="46" r="14" fill="#1b1036"/>`);
+  const moon = `<g class="moon"><circle cx="110" cy="52" r="22" fill="#fff1c4" opacity=".12"/><circle cx="110" cy="52" r="16" fill="#fff1c4"/><circle cx="118" cy="46" r="14" fill="#140c2c"/></g>`;
 
   // setting sun with glow rings
   const sx = 700, sy = 222;
-  out.push(`<g class="glow"><circle cx="${sx}" cy="${sy}" r="70" fill="#ffb36b" opacity=".18"/><circle cx="${sx}" cy="${sy}" r="52" fill="#ffc27a" opacity=".25"/></g>`);
+  out.push(`<g class="sunset"><g class="glow"><circle cx="${sx}" cy="${sy}" r="70" fill="#ffb36b" opacity=".18"/><circle cx="${sx}" cy="${sy}" r="52" fill="#ffc27a" opacity=".25"/></g>`);
   for (let dy = -40; dy <= 40; dy += 4) {
     const half = Math.floor(Math.sqrt(40 * 40 - dy * dy) / 4) * 4;
     out.push(r(sx - half, sy + dy, half * 2, 4, dy < -16 ? "#ffe08a" : dy < 8 ? "#ffc864" : "#ff9f4d"));
   }
+  out.push(`</g>`);
 
   // clouds drifting
   const cloud = (x, y, c) =>
@@ -111,6 +144,10 @@ function hero({ commits }) {
   // birds
   const bird = (x, y) => `<path d="M${x} ${y}h4v4h4v-4h4v-4h4v4h-4v4h-8v-4h-4z" fill="#2a1638"/>`;
   out.push(`<g class="birds">${bird(0, 70)}${bird(26, 60)}${bird(50, 76)}</g>`);
+  out.push(r(0, 0, W, 270, "#0a0620", ' class="night"'));
+  out.push(`<g class="nightOnly">${stars}${moon}</g>`);
+  const shoot = (x, y, cls) => `<g class="shoot ${cls}"><path d="M${x} ${y} l-60 30" stroke="#fff6d8" stroke-width="2" opacity=".9"/><path d="M${x} ${y} l-110 55" stroke="#fff6d8" stroke-width="1" opacity=".35"/></g>`;
+  out.push(shoot(620, 30, "s1") + shoot(380, 20, "s2"));
 
   // kite with string, bobbing
   out.push(`<g class="kite">
@@ -135,7 +172,7 @@ function hero({ commits }) {
             w += `<rect class="${rnd() > 0.7 ? "blink" : ""}" style="animation-delay:${(rnd() * 6).toFixed(1)}s" x="${wx}" y="${wy}" width="4" height="6" fill="${winColor}"/>`;
       x += bw + (row ? 0 : 4);
     }
-    return s + w;
+    return s + `<g class="lit">${w}</g>`;
   };
   out.push(skyline(0, "#3a1f52", 262, 40, 112, "#ffcf6e"));
   out.push(skyline(1, "#24123a", 270, 24, 72, "#ffe39a"));
@@ -163,6 +200,7 @@ function hero({ commits }) {
     for (let x = ((y / 12) % 2) * 16 - 16; x < W; x += 32) bricks += r(x, y, 2, 12, "#55271c");
   for (let y = 276; y < 360; y += 12) bricks += r(0, y, W, 2, "#55271c");
   out.push(bricks);
+  out.push(r(0, 254, W, 106, "#0a0620", ' class="night" style="--n:.45"'));
 
   // --- neon sign (left), hanging on the wall
   const sgx = 20, sgy = 146;
@@ -186,7 +224,7 @@ function hero({ commits }) {
   for (let ky = ly + lh + 12; ky < ty - 8; ky += 4) for (let kx = lx + 4 + (ky % 8); kx < lx + lw - 8; kx += 10) keys += r(kx, ky, 7, 2, "#2b2d3a");
   out.push(keys + r(lx + lw / 2 - 24, ty - 6, 48, 4, "#4a4e63"));
   // screen glow on wall
-  out.push(`<ellipse cx="${lx + lw / 2}" cy="${ly + lh / 2}" rx="${lw * 0.9}" ry="${lh}" fill="#5df2c4" opacity=".05"/>`);
+  out.push(`<defs><radialGradient id="sg"><stop offset="0" stop-color="#5df2c4" stop-opacity=".22"/><stop offset="1" stop-color="#5df2c4" stop-opacity="0"/></radialGradient></defs><ellipse cx="${lx + lw / 2}" cy="${ly + lh / 2 + 20}" rx="${lw * 0.85}" ry="${lh * 0.9}" fill="url(#sg)" class="nightOnly"/>`);
 
   // terminal contents
   const lineH = 13, chars = 37;
@@ -235,6 +273,17 @@ function hero({ commits }) {
   out.push(`<g class="note n2" fill="#5df2c4">${r(884, 244, 4, 10, "#5df2c4")}${r(878, 252, 8, 5, "#5df2c4")}</g>`);
 
   const css = `
+  .night{opacity:0;animation:ng 36s ease-in-out infinite}
+  @keyframes ng{0%,28%{opacity:0}46%,80%{opacity:var(--n,.78)}96%,100%{opacity:0}}
+  .nightOnly{animation:no 36s ease-in-out infinite}
+  @keyframes no{0%,28%{opacity:.25}46%,80%{opacity:1}96%,100%{opacity:.25}}
+  .sunset{animation:ss 36s ease-in-out infinite}
+  @keyframes ss{0%,20%{transform:translateY(0)}44%,84%{transform:translateY(150px)}100%{transform:translateY(0)}}
+  .lit{animation:li 36s steps(6) infinite}
+  @keyframes li{0%,30%{opacity:.35}46%,80%{opacity:1}96%,100%{opacity:.35}}
+  .shoot{opacity:0;animation:sh 36s linear infinite}
+  .s2{animation-delay:5s}
+  @keyframes sh{0%,52%{opacity:0;transform:translate(0,0)}53%{opacity:1}57%{opacity:0;transform:translate(-160px,80px)}100%{opacity:0}}
   .tw{animation:tw 3s steps(2) infinite}
   @keyframes tw{0%,100%{opacity:1}50%{opacity:.15}}
   .blink{animation:bl 7s steps(1) infinite}
@@ -318,8 +367,128 @@ function stats({ repos, stars, langs, lastPush, commits }) {
 </svg>`;
 }
 
+function city({ weeks }) {
+  const W = 960, H = 280;
+  const list = weeks?.list?.length ? weeks.list.slice(-53) : null;
+  const o = [];
+  const bands = ["#0c0820", "#120c2c", "#1a1038", "#221446", "#2c1852", "#3a1f5e"];
+  bands.forEach((c, i) => o.push(r(0, i * 34, W, 34, c)));
+  let sd = 11; const rnd = () => ((sd = (sd * 16807) % 2147483647) / 2147483647);
+  for (let i = 0; i < 60; i++) o.push(`<rect class="tw" style="animation-delay:${(rnd() * 4).toFixed(1)}s" x="${Math.floor(rnd() * 240) * 4}" y="${Math.floor(rnd() * 22) * 4}" width="2" height="2" fill="#fff6d8"/>`);
+  const ground = 230;
+  if (!list) {
+    o.push(`<text x="${W / 2}" y="140" text-anchor="middle" font-size="16" fill="#e6d4f5">the city is being built… check back soon</text>`);
+  } else {
+    const max = Math.max(1, ...list.map((w) => w.n));
+    const total = list.reduce((a, w) => a + w.n, 0);
+    const best = list.reduce((a, w) => (w.n > a.n ? w : a), list[0]);
+    let streak = 0; for (let i = list.length - 1; i >= 0 && list[i].n > 0; i--) streak++;
+    const bw = 14, gap = 3, x0 = Math.round((W - list.length * (bw + gap)) / 2);
+    const shades = ["#3b2a5c", "#6a2f7a", "#b8466c", "#ff7ab0"];
+    const top = [...list].sort((a, b) => b.n - a.n).slice(0, 4).filter((w) => w.n > 0);
+    list.forEach((w, i) => {
+      const x = x0 + i * (bw + gap);
+      const h = w.n ? 12 + Math.round(((w.n / max) * 130) / 4) * 4 : 6;
+      const shade = shades[w.n === 0 ? 0 : Math.min(3, Math.ceil((w.n / max) * 3))];
+      let b = r(x, ground - h, bw, h, shade) + r(x, ground - h, bw, 2, "#ffffff", ' opacity=".12"');
+      for (let wy = ground - h + 6; wy < ground - 4; wy += 8)
+        for (const wx of [x + 3, x + 8])
+          if (rnd() < Math.min(0.9, 0.15 + w.n / max)) b += `<rect class="${rnd() > 0.8 ? "bl" : ""}" style="animation-delay:${(rnd() * 6).toFixed(1)}s" x="${wx}" y="${wy}" width="3" height="4" fill="#ffd98a"/>`;
+      if (top.includes(w)) b += r(x + 6, ground - h - 10, 2, 10, shade) + `<rect class="beacon" x="${x + 5}" y="${ground - h - 13}" width="4" height="4" fill="#ff3d6e"/>`;
+      o.push(`<g class="rise" style="animation-delay:${(i * 0.03).toFixed(2)}s"><title>week of ${w.start}: ${w.n} ${weeks.kind}</title>${b}</g>`);
+    });
+    // month labels
+    let last = "";
+    list.forEach((w, i) => {
+      const m = new Date(w.start + "T00:00:00Z").toLocaleString("en", { month: "short", timeZone: "UTC" });
+      if (m !== last && i < list.length - 2) { o.push(`<text x="${x0 + i * (bw + gap)}" y="${ground + 40}" font-size="10" fill="#8d7aa8">${m}</text>`); last = m; }
+    });
+    // header
+    o.push(`<text x="24" y="34" font-size="13" letter-spacing="3" fill="#a98fc4">MY YEAR IN CODE · EACH BUILDING IS A WEEK</text>`);
+    const stat = (x, v, l, c) => `<text x="${x}" y="68" font-size="26" font-weight="700" fill="${c}">${v}</text><text x="${x}" y="84" font-size="10" letter-spacing="2" fill="#a98fc4">${l}</text>`;
+    o.push(stat(24, total, weeks.kind.toUpperCase(), "#fff1c4") + stat(220, best.n, "BEST WEEK", "#ff7ab0") + stat(380, streak, "WEEK STREAK", "#5df2c4"));
+  }
+  // rail + train
+  o.push(r(0, ground, W, 4, "#55271c") + r(0, ground + 4, W, 22, "#1a0f24"));
+  let ties = ""; for (let x = 0; x < W; x += 12) ties += r(x, ground + 20, 8, 3, "#3a2433");
+  o.push(ties + r(0, ground + 18, W, 2, "#8d93a8"));
+  let train = "";
+  for (let c = 0; c < 4; c++) {
+    const cx = c * 50;
+    train += r(cx, ground + 2, 46, 16, c === 3 ? "#ff7ab0" : "#7aa8ff") + r(cx, ground + 2, 46, 3, "#fff1c4", ' opacity=".5"');
+    for (let wx = cx + 5; wx < cx + 40; wx += 10) train += r(wx, ground + 6, 6, 5, "#ffd98a");
+    train += r(cx + 6, ground + 18, 6, 2, "#140b22") + r(cx + 34, ground + 18, 6, 2, "#140b22");
+  }
+  train += r(200, ground + 8, 10, 10, "#ff7ab0") + `<rect class="beacon" x="208" y="${ground + 10}" width="3" height="3" fill="#fff6d8"/>`;
+  o.push(`<g class="train">${train}</g>`);
+  const css = `.tw{animation:tw 3s steps(2) infinite}@keyframes tw{50%{opacity:.15}}
+.bl{animation:bl 7s steps(1) infinite}@keyframes bl{60%{opacity:1}61%,100%{opacity:.1}}
+.beacon{animation:be 1.4s steps(1) infinite}@keyframes be{50%{opacity:.15}}
+.rise{transform-box:fill-box;transform-origin:bottom;animation:ri .8s steps(8) both}@keyframes ri{from{transform:scaleY(0)}}
+.train{animation:tr 14s linear infinite}@keyframes tr{from{transform:translateX(-230px)}to{transform:translateX(${W + 20}px)}}
+@media (prefers-reduced-motion:reduce){*{animation:none!important}}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="'Courier New',Courier,monospace" shape-rendering="crispEdges" role="img" aria-label="My last year of GitHub activity drawn as a pixel city: one building per week">
+<style>${css}</style><clipPath id="c"><rect width="${W}" height="${H}" rx="14"/></clipPath><g clip-path="url(#c)">${o.join("")}</g></svg>`;
+}
+
+function whoami() {
+  const W = 960, H = 312, CH = 8.4; // char width for 14px Courier
+  const steps = [
+    ["whoami", ["Arjun Jha · full-stack developer · Patna, India"]],
+    ["cat stack.txt", ["TypeScript  Next.js  React  Postgres  Node  Python"]],
+    ["ls ~/shipped", ["gns/  nutjee/  sodality/  stealthscrub/  afraa/  exospend/"]],
+    ["cat now.txt", ["building client sites & local-first AI tools"]],
+    ["echo $OPEN_TO", ["freelance · internships · hackathon teams"]],
+  ];
+  const o = [r(0, 0, W, H, "#120b1e"), r(0, 0, W, 30, "#1d1030"), r(16, 11, 10, 10, "#ff5f56"), r(32, 11, 10, 10, "#ffbd2e"), r(48, 11, 10, 10, "#27c93f"),
+    `<text x="${W / 2}" y="20" text-anchor="middle" font-size="12" fill="#8d7aa8">arjun@patna: ~</text>`];
+  let t = 0.4, y = 58;
+  const colors = ["#fff1c4", "#7dffa8", "#ffd34d", "#5df2c4", "#ff7ab0"];
+  steps.forEach(([cmd, outs], i) => {
+    const len = cmd.length, dur = len * 0.06;
+    const prompt = `<tspan fill="#ff7ab0">➜</tspan> <tspan fill="#5df2c4">~</tspan> `;
+    const px = 24 + 4 * CH;
+    o.push(`<g class="show" style="animation-delay:${t.toFixed(2)}s"><text x="24" y="${y}" font-size="14" fill="#e6d4f5">${prompt}${esc(cmd)}</text>
+      <rect class="type" style="--w:${(len * CH + 4).toFixed(1)}px;animation-delay:${t.toFixed(2)}s;animation-duration:${dur.toFixed(2)}s;animation-timing-function:steps(${len})" x="${px}" y="${y - 14}" width="${len * CH + 12}" height="19" fill="#120b1e"/></g>`);
+    t += dur + 0.25;
+    outs.forEach((line) => {
+      y += 20;
+      o.push(`<text class="show" style="animation-delay:${t.toFixed(2)}s" x="24" y="${y}" font-size="14" fill="${colors[i]}">${esc(line)}</text>`);
+    });
+    t += 0.35; y += 26;
+  });
+  o.push(`<text class="show" style="animation-delay:${t.toFixed(2)}s" x="24" y="${y}" font-size="14" fill="#e6d4f5"><tspan fill="#ff7ab0">➜</tspan> <tspan fill="#5df2c4">~</tspan> <tspan class="cur">█</tspan></text>`);
+  let scan = ""; for (let yy = 30; yy < H; yy += 3) scan += r(0, yy, W, 1, "#000");
+  o.push(`<g opacity=".12">${scan}</g>`);
+  const css = `.show{opacity:0;animation:sh .01s linear both}@keyframes sh{to{opacity:1}}
+.type{animation-name:ty;animation-fill-mode:both}@keyframes ty{to{transform:translateX(var(--w))}}
+.cur{animation:cu 1s steps(1) infinite}@keyframes cu{50%{opacity:0}}
+@media (prefers-reduced-motion:reduce){.show{opacity:1;animation:none}.type{display:none}}`;
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="'Courier New',Courier,monospace" role="img" aria-label="Terminal: Arjun Jha, full-stack developer in Patna. Stack: TypeScript, Next.js, React, Postgres, Node, Python. Open to freelance, internships and hackathon teams.">
+<style>${css}</style><clipPath id="c"><rect width="${W}" height="${H}" rx="12"/></clipPath><g clip-path="url(#c)">${o.join("")}</g>
+<rect x="1" y="1" width="${W - 2}" height="${H - 2}" rx="12" fill="none" stroke="#3a1f5e" stroke-width="2"/></svg>`;
+}
+
+function divider() {
+  const W = 960, H = 36;
+  let s = `<path d="M0 6 Q 240 34 480 10 T 960 6" stroke="#3a1f5e" stroke-width="2" fill="none"/>`;
+  const lc = ["#ff5d8f", "#ffd34d", "#5df2c4", "#7aa8ff"];
+  for (let i = 1; i < 32; i++) {
+    const t = i / 32, half = t < 0.5 ? t * 2 : (t - 0.5) * 2;
+    const [p0, p1, p2] = t < 0.5 ? [[0, 6], [240, 34], [480, 10]] : [[480, 10], [720, -14], [960, 6]];
+    const q = (a, b, c) => (1 - half) ** 2 * a + 2 * (1 - half) * half * b + half ** 2 * c;
+    const x = Math.round(q(p0[0], p1[0], p2[0])), y = Math.round(q(p0[1], p1[1], p2[1]));
+    s += `<rect class="bulb" style="animation-delay:${((i % 4) * 0.35).toFixed(2)}s" x="${x - 3}" y="${y + 2}" width="6" height="8" fill="${lc[i % 4]}"/>`;
+  }
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" shape-rendering="crispEdges" role="img" aria-label="string of fairy lights">
+<style>.bulb{animation:bu 1.4s steps(1) infinite}@keyframes bu{50%{opacity:.3}}@media (prefers-reduced-motion:reduce){.bulb{animation:none}}</style>${s}</svg>`;
+}
+
 const data = await loadData();
 mkdirSync(new URL("../assets/", import.meta.url), { recursive: true });
 writeFileSync(new URL("../assets/hero.svg", import.meta.url), hero(data));
 writeFileSync(new URL("../assets/stats.svg", import.meta.url), stats(data));
+writeFileSync(new URL("../assets/city.svg", import.meta.url), city(data));
+writeFileSync(new URL("../assets/whoami.svg", import.meta.url), whoami());
+writeFileSync(new URL("../assets/divider.svg", import.meta.url), divider());
 console.log(`hero.svg + stats.svg built (${data.commits.length} commits, ${data.repos} repos)`);

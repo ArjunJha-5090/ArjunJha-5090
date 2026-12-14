@@ -2,7 +2,7 @@
 
 <img src="assets/hero.svg" alt="Pixel-art rooftop at dusk: a neon ARJUN JHA sign, a laptop scrolling my latest commits, chai, a kite and the city skyline" width="100%"/>
 
-<sub><i>Rooftop, dusk, chai. The laptop scrolls my latest commits and refreshes itself every few hours.</i></sub>
+<sub><i>Rooftop, chai, kite. Stay a while and the sun sets, the city lights up and shooting stars fall. The laptop scrolls my real latest commits.</i></sub>
 
 <br/><br/>
 
@@ -12,20 +12,13 @@
 
 </div>
 
-<br/>
+<img src="assets/divider.svg" alt="" width="100%"/>
 
 ## `>` whoami
 
-```ts
-const arjun = {
-  role:     "Full-stack developer from Patna who ships real products for real clients",
-  builds:   ["business & school websites", "e-commerce", "AI tools", "desktop apps"],
-  stack:    ["TypeScript", "Next.js", "React", "Postgres", "Python", "Node.js"],
-  hackathons: ["Gemma hackathon (StealthScrub AI)", "Vultra Node Hackfest"],
-  openTo:   ["freelance projects", "internships", "hackathon teams"],
-  fuel:     "chai ☕",
-};
-```
+<img src="assets/whoami.svg" alt="Terminal: Arjun Jha, full-stack developer in Patna. Stack: TypeScript, Next.js, React, Postgres, Node, Python. Shipped: gns, nutjee, sodality, stealthscrub, afraa, exospend. Open to freelance, internships and hackathon teams." width="100%"/>
+
+<img src="assets/divider.svg" alt="" width="100%"/>
 
 ## `>` featured work
 
@@ -62,6 +55,8 @@ const arjun = {
 
 </details>
 
+<img src="assets/divider.svg" alt="" width="100%"/>
+
 ## `>` toolbox
 
 <p>
@@ -85,7 +80,11 @@ const arjun = {
 <img src="https://img.shields.io/badge/Claude_API-D97757?style=flat-square&logo=anthropic&logoColor=white"/>
 </p>
 
-## `>` stats
+<img src="assets/divider.svg" alt="" width="100%"/>
+
+## `>` my year in code
+
+<img src="assets/city.svg" alt="My last year of GitHub activity drawn as a pixel city: one building per week, taller when I shipped more" width="100%"/>
 
 <img src="assets/stats.svg" alt="My GitHub stats and language mix" width="100%"/>
 
